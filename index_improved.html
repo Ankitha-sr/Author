@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Author Network Visualization - Enhanced</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #621b43 0%, #afc4dd 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #44223d 0%, #431f42 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.95;
+        }
+
+        .content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        #visualization {
+            flex: 1;
+            min-width: 600px;
+            position: relative;
+            background: #311930;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .controls {
+            flex: 0 0 350px;
+            background: #8c377e;
+            border-radius: 10px;
+            padding: 20px;
+            height: fit-content;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            color: #292424;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #523f3f;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #3e4047;
+            cursor: pointer;
+        }
+
+        .control-group input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #454856;
+            cursor: pointer;
+            border: none;
+        }
+
+        .value-display {
+            display: inline-block;
+            background: #454857;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            margin-left: 8px;
+            font-weight: 600;
+        }
+
+        .legend {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .legend h3 {
+            font-size: 1em;
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .legend-item:hover {
+            background-color: #f0f0f0;
+        }
+
+        .legend-item.inactive {
+            opacity: 0.4;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+            flex-shrink: 0;
+        }
+
+        .legend-text {
+            flex: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .author-count {
+            font-size: 0.8em;
+            color: #666;
+            margin-left: 8px;
+        }
+
+        .filter-controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .filter-btn {
+            flex: 1;
+            padding: 6px 12px;
+            background: #44495e;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8em;
+            transition: background-color 0.2s;
+        }
+
+        .filter-btn:hover {
+            background: #5568d3;
+        }
+
+        .stats-box {
+            margin-top: 15px;
+            padding: 12px;
+            background: #e8f4f8;
+            border-radius: 6px;
+            font-size: 0.85em;
+        }
+
+        .stats-box h4 {
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .stats-box p {
+            margin: 4px 0;
+            color: #555;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 15px 18px;
+            border-radius: 8px;
+            pointer-events: none;
+            font-size: 0.85em;
+            max-width: 400px;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            display: none;
+            line-height: 1.5;
+        }
+
+        .tooltip h4 {
+            margin: 0 0 10px 0;
+            font-size: 1.2em;
+            color: #667eea;
+            border-bottom: 1px solid #444;
+            padding-bottom: 6px;
+        }
+
+        .tooltip p {
+            margin: 6px 0;
+            line-height: 1.5;
+        }
+
+        .tooltip strong {
+            color: #a8b3ff;
+            display: inline-block;
+            min-width: 110px;
+        }
+
+        .tooltip .papers-list {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #444;
+        }
+
+        .tooltip .paper-title {
+            color: #ffd700;
+            font-size: 0.9em;
+            margin: 4px 0;
+            padding-left: 12px;
+            position: relative;
+        }
+
+        .tooltip .paper-title:before {
+            content: "•";
+            position: absolute;
+            left: 0;
+        }
+
+        .links line {
+            stroke: #fffdfd;
+            stroke-opacity: 0.3;
+            stroke-width: 1px;
+        }
+
+        .nodes circle {
+            stroke: #fff;
+            stroke-width: 1.5px;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+
+        .nodes circle:hover {
+            stroke: #333;
+            stroke-width: 2.5px;
+        }
+
+        .nodes circle.hidden {
+            display: none;
+        }
+
+        .links line.hidden {
+            display: none;
+        }
+
+        @media (max-width: 1024px) {
+            .content {
+                flex-direction: column;
+            }
+
+            .controls {
+                flex: 1;
+                max-height: none;
+            }
+        }
+
+        .search-box {
+            margin-bottom: 15px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9em;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 Author Network Visualization</h1>
+            <p>Interactive Force-Directed Graph of Research Collaboration with Advanced Filtering</p>
+        </div>
+
+        <div class="content">
+            <div id="visualization">
+                <svg id="network-svg"></svg>
+            </div>
+
+            <div class="controls">
+                <h2 style="margin-bottom: 20px; color: #333; font-size: 1.3em;">⚙️ Controls</h2>
+                
+                <div class="search-box">
+                    <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #333;">🔍 Search Authors</label>
+                    <input type="text" id="author-search" placeholder="Type author name...">
+                </div>
+
+                <div class="stats-box">
+                    <h4>📊 Current View Statistics</h4>
+                    <p><strong>Visible Authors:</strong> <span id="visible-authors">0</span></p>
+                    <p><strong>Visible Connections:</strong> <span id="visible-links">0</span></p>
+                    <p><strong>Active Countries:</strong> <span id="active-countries">0</span></p>
+                </div>
+
+                <div class="legend">
+                    <h3>🎨 Filter by Country (Top 10)</h3>
+                    <div class="filter-controls">
+                        <button class="filter-btn" id="select-all">Select All</button>
+                        <button class="filter-btn" id="deselect-all">Deselect All</button>
+                    </div>
+                    <div id="legend-items" style="margin-top: 12px;"></div>
+                    <div class="legend-item" data-country="Others">
+                        <div class="legend-color" style="background-color: #A9A9A9;"></div>
+                        <div class="legend-text">
+                            <span>Others</span>
+                            <span class="author-count" id="count-Others">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        Charge Strength (Repulsion)
+                        <span class="value-display" id="charge-value">-30</span>
+                    </label>
+                    <input type="range" id="charge-slider" min="-200" max="-5" value="-30" step="5">
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        Collision Radius
+                        <span class="value-display" id="collision-value">15</span>
+                    </label>
+                    <input type="range" id="collision-slider" min="5" max="50" value="15" step="1">
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        Link Strength
+                        <span class="value-display" id="link-value">0.3</span>
+                    </label>
+                    <input type="range" id="link-slider" min="0.1" max="2" value="0.3" step="0.1">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Load CSV data to get paper information
+        Promise.all([
+            d3.json('author_network.json'),
+            d3.csv('data_scopus__1_.csv')
+        ]).then(([networkData, csvData]) => {
+            
+            // Create a map of authors to their papers
+            const authorPapers = new Map();
+            
+            csvData.forEach(row => {
+                const authors = row.Authors.split(',').map(a => a.trim());
+                const paperInfo = {
+                    title: row.Title,
+                    year: row.Year,
+                    citations: row['Cited by'] || '0'
+                };
+                
+                authors.forEach(author => {
+                    if (!authorPapers.has(author)) {
+                        authorPapers.set(author, []);
+                    }
+                    authorPapers.get(author).push(paperInfo);
+                });
+            });
+
+            // Attach paper info to nodes
+            networkData.nodes.forEach(node => {
+                node.paperDetails = authorPapers.get(node.name) || [];
+            });
+
+            // Setup visualization
+            const width = document.getElementById('visualization').clientWidth;
+            const height = 800;
+
+            const svg = d3.select('#network-svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            // Color scale for top 10 countries
+            const colorScale = d3.scaleOrdinal()
+                .domain(networkData.topCountries)
+                .range([
+                    '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', 
+                    '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2',
+                    '#F8B739', '#52B788'
+                ]);
+
+            // Track active countries
+            const activeCountries = new Set(networkData.topCountries);
+            activeCountries.add('Others');
+
+            // Count authors per country
+            const countryAuthors = {};
+            networkData.nodes.forEach(node => {
+                const country = node.isTopCountry ? node.country : 'Others';
+                countryAuthors[country] = (countryAuthors[country] || 0) + 1;
+            });
+
+            // Create legend with counts
+            const legendContainer = d3.select('#legend-items');
+            networkData.topCountries.forEach(country => {
+                const item = legendContainer.append('div')
+                    .attr('class', 'legend-item')
+                    .attr('data-country', country)
+                    .on('click', function() {
+                        toggleCountry(country);
+                    });
+                
+                item.append('div')
+                    .attr('class', 'legend-color')
+                    .style('background-color', colorScale(country));
+                
+                const textDiv = item.append('div')
+                    .attr('class', 'legend-text');
+                
+                textDiv.append('span').text(country);
+                textDiv.append('span')
+                    .attr('class', 'author-count')
+                    .attr('id', `count-${country.replace(/\s+/g, '-')}`)
+                    .text(countryAuthors[country] || 0);
+            });
+
+            // Set Others count
+            d3.select('#count-Others').text(countryAuthors['Others'] || 0);
+
+            // Node size scale
+            const degreeExtent = d3.extent(networkData.nodes, d => d.degree);
+            const radiusScale = d3.scaleSqrt()
+                .domain(degreeExtent)
+                .range([3, 12]);
+
+            // Create force simulation
+            const simulation = d3.forceSimulation(networkData.nodes)
+                .force('link', d3.forceLink(networkData.links)
+                    .id(d => d.id)
+                    .strength(0.3))
+                .force('charge', d3.forceManyBody().strength(-30))
+                .force('center', d3.forceCenter(width / 2, height / 2))
+                .force('collision', d3.forceCollide().radius(15));
+
+            // Create links
+            const link = svg.append('g')
+                .attr('class', 'links')
+                .selectAll('line')
+                .data(networkData.links)
+                .enter()
+                .append('line');
+
+            // Create nodes
+            const node = svg.append('g')
+                .attr('class', 'nodes')
+                .selectAll('circle')
+                .data(networkData.nodes)
+                .enter()
+                .append('circle')
+                .attr('r', d => radiusScale(d.degree))
+                .attr('fill', d => d.isTopCountry ? colorScale(d.country) : '#A9A9A9')
+                .call(d3.drag()
+                    .on('start', dragstarted)
+                    .on('drag', dragged)
+                    .on('end', dragended));
+
+            // Tooltip
+            const tooltip = d3.select('#tooltip');
+
+            // Update statistics
+            function updateStats() {
+                const visibleNodes = networkData.nodes.filter(d => {
+                    const country = d.isTopCountry ? d.country : 'Others';
+                    return activeCountries.has(country);
+                });
+                
+                const visibleNodeIds = new Set(visibleNodes.map(d => d.id));
+                const visibleLinks = networkData.links.filter(l => 
+                    visibleNodeIds.has(l.source.id || l.source) && 
+                    visibleNodeIds.has(l.target.id || l.target)
+                );
+
+                d3.select('#visible-authors').text(visibleNodes.length);
+                d3.select('#visible-links').text(visibleLinks.length);
+                d3.select('#active-countries').text(activeCountries.size);
+            }
+
+            // Toggle country visibility
+            function toggleCountry(country) {
+                if (activeCountries.has(country)) {
+                    activeCountries.delete(country);
+                    d3.select(`.legend-item[data-country="${country}"]`).classed('inactive', true);
+                } else {
+                    activeCountries.add(country);
+                    d3.select(`.legend-item[data-country="${country}"]`).classed('inactive', false);
+                }
+                updateVisualization();
+            }
+
+            // Update visualization based on filters
+            function updateVisualization() {
+                node.classed('hidden', d => {
+                    const country = d.isTopCountry ? d.country : 'Others';
+                    return !activeCountries.has(country);
+                });
+
+                link.classed('hidden', d => {
+                    const sourceCountry = d.source.isTopCountry ? d.source.country : 'Others';
+                    const targetCountry = d.target.isTopCountry ? d.target.country : 'Others';
+                    return !activeCountries.has(sourceCountry) || !activeCountries.has(targetCountry);
+                });
+
+                updateStats();
+            }
+
+            // Mouse events
+            node.on('mouseover', function(event, d) {
+                const currentCountry = d.country;
+                
+                node.style('opacity', n => {
+                    const nCountry = n.isTopCountry ? n.country : 'Others';
+                    if (!activeCountries.has(nCountry)) return 0;
+                    return n.country === currentCountry ? 1 : 0.2;
+                });
+                
+                link.style('opacity', l => {
+                    const sourceCountry = l.source.isTopCountry ? l.source.country : 'Others';
+                    const targetCountry = l.target.isTopCountry ? l.target.country : 'Others';
+                    if (!activeCountries.has(sourceCountry) || !activeCountries.has(targetCountry)) return 0;
+                    return 0.1;
+                });
+                
+                d3.select(this)
+                    .style('opacity', 1)
+                    .attr('stroke', '#333')
+                    .attr('stroke-width', 2.5);
+            })
+            .on('mouseleave', function(event, d) {
+                node.style('opacity', n => {
+                    const country = n.isTopCountry ? n.country : 'Others';
+                    return activeCountries.has(country) ? 1 : 0;
+                });
+                
+                link.style('opacity', l => {
+                    const sourceCountry = l.source.isTopCountry ? l.source.country : 'Others';
+                    const targetCountry = l.target.isTopCountry ? l.target.country : 'Others';
+                    if (!activeCountries.has(sourceCountry) || !activeCountries.has(targetCountry)) return 0;
+                    return 0.3;
+                });
+                
+                d3.select(this)
+                    .attr('stroke', '#fff')
+                    .attr('stroke-width', 1.5);
+            })
+            .on('click', function(event, d) {
+                event.stopPropagation();
+                
+                let papersHTML = '';
+                if (d.paperDetails && d.paperDetails.length > 0) {
+                    papersHTML = `<div class="papers-list">
+                        <strong>Published Papers (${d.paperDetails.length}):</strong>`;
+                    d.paperDetails.forEach(paper => {
+                        papersHTML += `<div class="paper-title">${paper.title} (${paper.year})</div>`;
+                    });
+                    papersHTML += '</div>';
+                }
+                
+                tooltip
+                    .style('display', 'block')
+                    .style('left', (event.pageX + 10) + 'px')
+                    .style('top', (event.pageY - 10) + 'px')
+                    .html(`
+                        <h4>${d.name}</h4>
+                        <p><strong>Country:</strong> ${d.country}</p>
+                        <p><strong>Total Papers:</strong> ${d.papers}</p>
+                        <p><strong>Collaborations:</strong> ${d.degree}</p>
+                        <p><strong>Affiliation:</strong> ${d.affiliation.substring(0, 200)}${d.affiliation.length > 200 ? '...' : ''}</p>
+                        ${papersHTML}
+                    `);
+            });
+
+            // Click outside to close tooltip
+            svg.on('click', function(event) {
+                if (event.target.tagName === 'svg') {
+                    tooltip.style('display', 'none');
+                }
+            });
+
+            // Search functionality
+            d3.select('#author-search').on('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                
+                if (searchTerm === '') {
+                    node.style('opacity', n => {
+                        const country = n.isTopCountry ? n.country : 'Others';
+                        return activeCountries.has(country) ? 1 : 0;
+                    });
+                    return;
+                }
+
+                node.style('opacity', n => {
+                    const country = n.isTopCountry ? n.country : 'Others';
+                    if (!activeCountries.has(country)) return 0;
+                    return n.name.toLowerCase().includes(searchTerm) ? 1 : 0.1;
+                });
+            });
+
+            // Select/Deselect all countries
+            d3.select('#select-all').on('click', function() {
+                networkData.topCountries.forEach(country => activeCountries.add(country));
+                activeCountries.add('Others');
+                d3.selectAll('.legend-item').classed('inactive', false);
+                updateVisualization();
+            });
+
+            d3.select('#deselect-all').on('click', function() {
+                activeCountries.clear();
+                d3.selectAll('.legend-item').classed('inactive', true);
+                updateVisualization();
+            });
+
+            // Update positions on simulation tick
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node
+                    .attr('cx', d => d.x)
+                    .attr('cy', d => d.y);
+            });
+
+            // Drag functions
+            function dragstarted(event, d) {
+                if (!event.active) simulation.alphaTarget(0.3).restart();
+                d.fx = d.x;
+                d.fy = d.y;
+            }
+
+            function dragged(event, d) {
+                d.fx = event.x;
+                d.fy = event.y;
+            }
+
+            function dragended(event, d) {
+                if (!event.active) simulation.alphaTarget(0);
+                d.fx = null;
+                d.fy = null;
+            }
+
+            // Control sliders
+            d3.select('#charge-slider').on('input', function() {
+                const value = +this.value;
+                d3.select('#charge-value').text(value);
+                simulation.force('charge', d3.forceManyBody().strength(value));
+                simulation.alpha(0.3).restart();
+            });
+
+            d3.select('#collision-slider').on('input', function() {
+                const value = +this.value;
+                d3.select('#collision-value').text(value);
+                simulation.force('collision', d3.forceCollide().radius(value));
+                simulation.alpha(0.3).restart();
+            });
+
+            d3.select('#link-slider').on('input', function() {
+                const value = +this.value;
+                d3.select('#link-value').text(value);
+                simulation.force('link').strength(value);
+                simulation.alpha(0.3).restart();
+            });
+
+            // Initial stats update
+            updateStats();
+        });
+    </script>
+</body>
+</html>
